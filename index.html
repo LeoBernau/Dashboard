@@ -1216,35 +1216,42 @@ const goal2=M=>Math.max(1,Math.round(M.goal));
 /* ---------- Geld (Daten aus MoneyTrack) ---------- */
 const EURF=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
 const eur=v=>EURF.format(Math.round((v||0)*100)/100);
-const MKIND={daily:'Tagesgeld',save:'Sparen',other:'Sonstiges'},MKCOL={daily:'#5cc8d7',save:'#e6c24a',other:'#9b8cf0'};
+const MTL={in:'Einnahme',out:'Ausgabe',move:'Umbuchung',save:'Gespart',unsave:'Aus Sparen genommen'};
 const mtPots=()=>vals(MT.pots).filter(p=>p&&p.id).sort((a,b)=>(a.created||0)-(b.created||0));
 const mtTx=()=>vals(MT.tx).filter(t=>t&&t.d&&t.amt>0);
 function mtModel(){
-  const P=mtPots(),b={};P.forEach(p=>b[p.id]=+p.start||0);const T=mtTx();
-  T.forEach(t=>{if(t.type==='in'&&t.pot in b)b[t.pot]+=t.amt;else if(t.type==='out'&&t.pot in b)b[t.pot]-=t.amt;else if(t.type==='move'){if(t.pot in b)b[t.pot]-=t.amt;if(t.to in b)b[t.to]+=t.amt}});
-  const total=Object.values(b).reduce((a,v)=>a+v,0),t=todayISO(),w0=addDays(t,-dow(t));
+  const P=mtPots(),b={},sv={};P.forEach(p=>{b[p.id]=+p.start||0;sv[p.id]=Math.min(+p.saveStart||0,+p.start||0)});const T=mtTx();
+  T.forEach(t=>{const v=+t.sv||0;
+    if(t.type==='in'&&t.pot in b){b[t.pot]+=t.amt;sv[t.pot]+=v}
+    else if(t.type==='out'&&t.pot in b){b[t.pot]-=t.amt;sv[t.pot]-=v}
+    else if(t.type==='save'&&t.pot in b)sv[t.pot]+=t.amt;
+    else if(t.type==='unsave'&&t.pot in b)sv[t.pot]-=t.amt;
+    else if(t.type==='move'){if(t.pot in b)b[t.pot]-=t.amt;if(t.to in b)b[t.to]+=t.amt}});
+  const total=Object.values(b).reduce((a,v)=>a+v,0),saved=Object.values(sv).reduce((a,v)=>a+Math.max(0,v),0),t=todayISO(),w0=addDays(t,-dow(t));
   const inSum=(a,z)=>T.filter(x=>x.type==='in'&&x.d>=a&&x.d<=z).reduce((s,x)=>s+x.amt,0);
   const outSum=(a,z)=>T.filter(x=>x.type==='out'&&x.d>=a&&x.d<=z).reduce((s,x)=>s+x.amt,0);
-  return {P,b,T,total,t,w0,inSum,outSum,week:inSum(w0,addDays(w0,6)),month:inSum(t.slice(0,8)+'01',t)};
+  const savedSum=(a,z)=>T.filter(x=>x.d>=a&&x.d<=z).reduce((s,x)=>s+(x.type==='in'?(+x.sv||0):x.type==='save'?x.amt:x.type==='unsave'?-x.amt:0),0);
+  const m1=t.slice(0,8)+'01',month=inSum(m1,t);
+  return {P,b,sv,T,total,saved,free:total-saved,t,w0,inSum,outSum,week:inSum(w0,addDays(w0,6)),month,rate:month>0?clamp(savedSum(m1,t)/month*100,0,100):0};
 }
 function viewMoney(){
   if(loading())return skeleton();
   const M=mtModel();
   if(!M.P.length&&!M.T.length)return {sub:'MoneyTrack',html:panel('Geld','',noData('Noch keine Daten. Lege in MoneyTrack Geldspeicher und Einkommensquellen an.'))+((S.cfg.links||{}).mt?`<a class="btn sec" href="${esc(S.cfg.links.mt)}">MoneyTrack öffnen</a>`:'')};
-  const tiles=`<div class="grid2"><section class="panel kpi"><div class="pl"><span>Gesamt</span></div><div class="big ${M.total<0?'g6':''}" style="font-size:24px">${eur(M.total)}</div><div class="sub">${M.P.length} Geldspeicher</div></section>
+  const tiles=`<div class="grid2"><section class="panel kpi"><div class="pl"><span>Gesamt</span></div><div class="big ${M.total<0?'g6':''}" style="font-size:24px">${eur(M.total)}</div><div class="sub">Tagesgeld ${eur(M.free)}</div></section>
   <section class="panel kpi"><div class="pl"><span>Woche</span></div><div class="big g1" style="font-size:24px">${eur(M.week)}</div><div class="sub">Monat ${eur(M.month)}</div></section></div>`;
   const W=12,ws=Array.from({length:W},(_,i)=>addDays(M.w0,(i-(W-1))*7)),wv=ws.map(w=>Math.round(M.inSum(w,addDays(w,6))));
   const mx=Math.max(50,...wv),wk=panel('Einkommen pro Woche',`Ø ${eur(avg(wv))}`,barChart({labels:ws.map((w,i)=>i%2===W%2?fmtShort(w):''),vals:wv,yMax:mx,yTicks:[0,Math.round(mx/2),mx],colors:v=>'#5cc8d7',aria:'Einkommen pro Woche',h:150,xEvery:1}));
   const ms=Array.from({length:6},(_,i)=>{const d=parseISO(M.t);d.setMonth(d.getMonth()-(5-i),1);return toISO(d)});
   const mIn=ms.map(m=>Math.round(M.inSum(m,m.slice(0,8)+'31'))),mOut=ms.map(m=>Math.round(M.outSum(m,m.slice(0,8)+'31')));
   const mo=panel('Einnahmen und Ausgaben','6 Monate',lineChart({labels:ms.map(m=>MONTHS[+m.slice(5,7)-1].slice(0,3)),xEvery:1,series:[{vals:mIn,color:'#4cc38a',connect:true},{vals:mOut,color:'#e0705f',connect:true}],yMin:0,yMax:Math.max(100,...mIn,...mOut),aria:'Einnahmen und Ausgaben pro Monat',h:160})+`<div class="sub" style="margin-top:6px"><span style="color:#4cc38a">●</span> Einnahmen &nbsp; <span style="color:#e0705f">●</span> Ausgaben</div>`);
-  const byK=Object.keys(MKIND).map(k=>({label:MKIND[k],v:Math.max(0,M.P.filter(p=>p.kind===k).reduce((s,p)=>s+(M.b[p.id]||0),0)),color:MKCOL[k],fmt:eur})).filter(p=>p.v>0);
-  const don=byK.length?panel('Aufteilung','',donut({parts:byK,aria:'Aufteilung der Geldspeicher'})):'';
-  const pl=M.P.length?panel('Geldspeicher','',`<div class="list">${M.P.map(p=>{const v=M.b[p.id]||0,g=p.goal>0?clamp(v/p.goal*100,0,100):null;return `<div class="item" style="--c:${MKCOL[p.kind]||'#5cc8d7'}"><div class="main"><b>${esc(p.name)}</b><small>${MKIND[p.kind]||''}${g!=null?` · Ziel ${eur(p.goal)} · ${Math.round(g)} %`:''}</small>${g!=null?`<div class="bar" style="height:5px;margin-top:6px;border-radius:9px;background:var(--p2);overflow:hidden"><i style="display:block;height:100%;width:${g}%;background:var(--ok,#4cc38a)"></i></div>`:''}</div><div style="font:600 13px var(--mono)">${eur(v)}</div></div>`}).join('')}</div>`):'';
+  const parts=[{label:'Tagesgeld',v:Math.max(0,M.free),color:'#5cc8d7',fmt:eur},{label:'Sparen',v:M.saved,color:'#9b8cf0',fmt:eur}].filter(p=>p.v>0);
+  const don=parts.length?panel('Tagesgeld und Sparen',`Sparquote ${Math.round(M.rate)} %`,donut({parts,aria:'Aufteilung in Tagesgeld und Sparen'})):'';
+  const pl=M.P.length?panel('Geldspeicher','',`<div class="list">${M.P.map(p=>{const v=M.b[p.id]||0,sv=Math.max(0,M.sv[p.id]||0),g=p.goal>0?clamp(sv/p.goal*100,0,100):null;return `<div class="item" style="--c:#5cc8d7"><div class="main"><b>${esc(p.name)}</b><small>Tagesgeld ${eur(v-sv)} · Sparen ${eur(sv)}${g!=null?` · Ziel ${Math.round(g)} %`:''}</small>${g!=null?`<div style="height:5px;margin-top:6px;border-radius:9px;background:var(--p2);overflow:hidden"><i style="display:block;height:100%;width:${g}%;background:#9b8cf0"></i></div>`:''}</div><div style="font:600 13px var(--mono)">${eur(v)}</div></div>`}).join('')}</div>`):'';
   const src=vals(MT.sources).filter(s=>s&&s.type==='fix'&&s.active!==false),fixed=src.reduce((a,s)=>a+(s.every==='week'?s.amt*52/12:s.amt),0);
   const srcP=src.length?panel('Feste Einnahmen',`≈ ${eur(fixed)} / Monat`,`<div class="list">${src.map(s=>`<div class="item"><div class="main"><b>${esc(s.name)}</b><small>${s.every==='week'?'wöchentlich':'monatlich'}</small></div><div style="font:600 13px var(--mono)">${eur(s.amt)}</div></div>`).join('')}</div>`):'';
   const last=mtTx().sort((a,b)=>b.d.localeCompare(a.d)||(b.ts||0)-(a.ts||0)).slice(0,6);
-  const lp=last.length?panel('Letzte Buchungen','',`<div class="list">${last.map(x=>`<div class="item"><div class="main"><b>${esc(x.note||(x.type==='in'?'Einnahme':x.type==='out'?'Ausgabe':'Umbuchung'))}</b><small>${fmtShort(x.d)}</small></div><div style="font:600 13px var(--mono);color:${x.type==='in'?'#4cc38a':x.type==='out'?'#e0705f':'var(--mut)'}">${x.type==='in'?'+':x.type==='out'?'−':''}${eur(x.amt)}</div></div>`).join('')}</div>`):'';
+  const lp=last.length?panel('Letzte Buchungen','',`<div class="list">${last.map(x=>`<div class="item"><div class="main"><b>${esc(x.note||MTL[x.type]||'Buchung')}</b><small>${fmtShort(x.d)}</small></div><div style="font:600 13px var(--mono);color:${x.type==='in'?'#4cc38a':x.type==='out'?'#e0705f':'var(--mut)'}">${x.type==='in'?'+':x.type==='out'?'−':''}${eur(x.amt)}</div></div>`).join('')}</div>`):'';
   return {sub:`${eur(M.total)} gesamt`,html:tiles+wk+mo+don+pl+srcP+lp};
 }
 
