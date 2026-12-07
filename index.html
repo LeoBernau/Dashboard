@@ -498,10 +498,10 @@ function closeSheet(){$('#sheetHost').innerHTML=''}
 const sheetHead=t=>`<div class="sheet-h"><h2>${esc(t)}</h2><button class="iconbtn" data-close aria-label="Schließen"></button></div>`;
 
 /* ---------- Zustand (kommt live aus der Cloud) ---------- */
-let SS={},KS={},DD={},LT={},MT={},GU={};
-let loaded={ss:false,ks:false,dd:false,lt:false,mt:false,gu:false};
+let SS={},KS={},DD={},LT={},MT={},GU={},FT={};
+let loaded={ss:false,ks:false,dd:false,lt:false,mt:false,gu:false,ft:false};
 let view='home',schoolTab='grades',statTab='school',outMode='temp',selDate=todayISO(),selTemp=null,gradeYear=schoolYear(todayISO());
-const APPS=[['ks','Kleiderschrank','Outfits nach Temperatur'],['ss','StudySaver','Noten, Stundenplan, Rucksack'],['lt','LiftTrack','Training und Fortschritt'],['mt','MoneyTrack','Einkommen und Geld'],['gu','GlowUp','Wasser, Pflege, Körper']];
+const APPS=[['ks','Kleiderschrank','Outfits nach Temperatur'],['ss','StudySaver','Noten, Stundenplan, Rucksack'],['lt','LiftTrack','Training und Fortschritt'],['mt','MoneyTrack','Einkommen und Geld'],['gu','GlowUp','Wasser, Pflege, Körper'],['ft','FightTrack','Kampfsport-Training']];
 const appOn=k=>((DD.settings||{}).apps||{})[k]!==false;
 const S={
   get grades(){return vals(SS.grades)},
@@ -551,9 +551,9 @@ const cacheKey=()=>`dash_cache_${Cloud.uid}`;
 let cacheT=null;
 function saveCache(){
   clearTimeout(cacheT);
-  cacheT=setTimeout(()=>{try{localStorage.setItem(cacheKey(),JSON.stringify({SS,KS,DD,LT,MT,GU}))}catch{try{const k={...KS};delete k.outfits;localStorage.setItem(cacheKey(),JSON.stringify({SS,KS:k,DD,LT,MT,GU}))}catch{}}},800);
+  cacheT=setTimeout(()=>{try{localStorage.setItem(cacheKey(),JSON.stringify({SS,KS,DD,LT,MT,GU,FT}))}catch{try{const k={...KS};delete k.outfits;localStorage.setItem(cacheKey(),JSON.stringify({SS,KS:k,DD,LT,MT,GU,FT}))}catch{}}},800);
 }
-function loadCache(){try{const c=JSON.parse(localStorage.getItem(cacheKey()));if(c){SS=c.SS||{};KS=c.KS||{};DD=c.DD||{};LT=c.LT||{};MT=c.MT||{};GU=c.GU||{};return true}}catch{}return false}
+function loadCache(){try{const c=JSON.parse(localStorage.getItem(cacheKey()));if(c){SS=c.SS||{};KS=c.KS||{};DD=c.DD||{};LT=c.LT||{};MT=c.MT||{};GU=c.GU||{};FT=c.FT||{};return true}}catch{}return false}
 let rt=null;
 function scheduleRender(){
   clearTimeout(rt);
@@ -565,8 +565,8 @@ function scheduleRender(){
   },90);
 }
 function startWatch(){
-  const upd=(k,set)=>Cloud.watch(k,v=>{set(v||{});loaded[k==='studysaver'?'ss':k==='kleiderschrank'?'ks':k==='lifttrack'?'lt':k==='moneytrack'?'mt':k==='glowup'?'gu':'dd']=true;saveCache();scheduleRender()});
-  upd('studysaver',v=>SS=v);upd('lifttrack',v=>LT=v);upd('moneytrack',v=>MT=v);upd('glowup',v=>GU=v);upd('kleiderschrank',v=>KS=v);upd('dashboard',v=>{DD=v;if(typeof fetchWX==='function'&&S.cfg.lat!=null&&(WX.now==null||WX.key!==`${S.cfg.lat},${S.cfg.lon}`))fetchWX(true)});
+  const upd=(k,set)=>Cloud.watch(k,v=>{set(v||{});loaded[k==='studysaver'?'ss':k==='kleiderschrank'?'ks':k==='lifttrack'?'lt':k==='moneytrack'?'mt':k==='glowup'?'gu':k==='fighttrack'?'ft':'dd']=true;saveCache();scheduleRender()});
+  upd('studysaver',v=>SS=v);upd('lifttrack',v=>LT=v);upd('moneytrack',v=>MT=v);upd('glowup',v=>GU=v);upd('fighttrack',v=>FT=v);upd('kleiderschrank',v=>KS=v);upd('dashboard',v=>{DD=v;if(typeof fetchWX==='function'&&S.cfg.lat!=null&&(WX.now==null||WX.key!==`${S.cfg.lat},${S.cfg.lon}`))fetchWX(true)});
   Cloud.onConn(on=>{const l=$('#led');if(l)l.classList.toggle('off',!on)});
 }
 const dput=(p,v)=>Cloud.set(`dashboard/${p}`,v).catch(e=>{console.error(e);toast('Speichern hat nicht geklappt')});
@@ -673,10 +673,10 @@ function countUp(root){
 const cnt=(v,dec=0)=>v==null||isNaN(v)?'–':`<span data-count="${v}" data-dec="${dec}">${v.toFixed(dec).replace('.',',')}</span>`;
 
 /* ---------- Navigation & Rendering ---------- */
-const NAV=[['home','Labor','lab'],['outfits','Outfits','hanger'],['school','Schule','cap'],['day','Tag','moon'],['pack','Rucksack','bag'],['gym','Training','dumbbell'],['money','Geld','coin'],['looks','Looks','spark'],['stats','Statistik','chart']];
+const NAV=[['home','Labor','lab'],['outfits','Outfits','hanger'],['school','Schule','cap'],['day','Tag','moon'],['pack','Rucksack','bag'],['gym','Fitness','dumbbell'],['money','Geld','coin'],['looks','Looks','spark'],['stats','Statistik','chart']];
 const NAV_APP={outfits:'ks',school:'ss',pack:'ss',gym:'lt',money:'mt',looks:'gu'};
-const navItems=()=>NAV.filter(n=>!NAV_APP[n[0]]||appOn(NAV_APP[n[0]]));
-const TITLE={home:'Übersicht',outfits:'Outfits',school:'Schule',day:'Mein Tag',pack:'Rucksack',gym:'Training',money:'Geld',looks:'Looks',stats:'Statistik'};
+const navItems=()=>NAV.filter(n=>n[0]==='gym'?(appOn('lt')||appOn('ft')):(!NAV_APP[n[0]]||appOn(NAV_APP[n[0]])));
+const TITLE={home:'Übersicht',outfits:'Outfits',school:'Schule',day:'Mein Tag',pack:'Rucksack',gym:'Fitness',money:'Geld',looks:'Looks',stats:'Statistik'};
 $('#nav').onclick=e=>{const b=e.target.closest('[data-v]');if(b)go(b.dataset.v)};
 function go(v){view=v;render(false);scrollTo(0,0)}
 function render(soft){
@@ -751,14 +751,16 @@ function viewHome(){
   const mv=Array.from({length:14},(_,i)=>addDays(t,i-13)).map(d=>S.mood[d]?S.mood[d].v:0);
   const week=panel('Letzte 7 Nächte',`Ø ${fmtNum(avg(sv.filter(v=>v!=null)),1)} h`,barChart({labels:days.map(d=>DAYS7[dow(d)]),vals:sv,yMax:12,yTicks:[0,4,8,12],band:[SLEEP_LO,SLEEP_HI],colors:v=>sleepCol(v),aria:'Schlaf der letzten 7 Nächte',h:140,valLabels:true,valFmt:v=>f1(v)}))+
     panel('Stimmung · 14 Tage','',`<div style="display:grid;grid-template-columns:repeat(14,1fr);gap:4px">${mv.map((v,i)=>`<div class="cd ${v?'m'+v:''}" title="${fmtShort(addDays(t,i-13))}" style="aspect-ratio:1/1.5"></div>`).join('')}</div>`);
-  const links=S.cfg.links||{};const apps=(links.ks||links.ss||links.lt||links.mt||links.gu)?panel('Apps','',`<div class="apps">${links.ks?`<a href="${esc(links.ks)}"><span>Kleiderschrank</span><small>öffnen</small></a>`:''}${links.ss?`<a href="${esc(links.ss)}"><span>StudySaver</span><small>öffnen</small></a>`:''}${links.lt?`<a href="${esc(links.lt)}"><span>LiftTrack</span><small>öffnen</small></a>`:''}${links.mt?`<a href="${esc(links.mt)}"><span>MoneyTrack</span><small>öffnen</small></a>`:''}${links.gu?`<a href="${esc(links.gu)}"><span>GlowUp</span><small>öffnen</small></a>`:''}</div>`):'';
+  const links=S.cfg.links||{};const apps=(links.ks||links.ss||links.lt||links.mt||links.gu||links.ft)?panel('Apps','',`<div class="apps">${links.ks?`<a href="${esc(links.ks)}"><span>Kleiderschrank</span><small>öffnen</small></a>`:''}${links.ss?`<a href="${esc(links.ss)}"><span>StudySaver</span><small>öffnen</small></a>`:''}${links.lt?`<a href="${esc(links.lt)}"><span>LiftTrack</span><small>öffnen</small></a>`:''}${links.mt?`<a href="${esc(links.mt)}"><span>MoneyTrack</span><small>öffnen</small></a>`:''}${links.gu?`<a href="${esc(links.gu)}"><span>GlowUp</span><small>öffnen</small></a>`:''}${links.ft?`<a href="${esc(links.ft)}"><span>FightTrack</span><small>öffnen</small></a>`:''}</div>`):'';
   const GM=LTsets().length?gymModel():null;
   const gym=GM?`<section class="panel kpi" data-go="gym" style="cursor:pointer"><div class="pl"><span>Training</span><b>${GM.perWeek[GM.cur]||0} von ${GM.goal}</b></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px">${Array.from({length:7},(_,i)=>addDays(GM.cur,i)).map((d,i)=>`<div><div class="dh" style="text-align:center">${DAYS7[i]}</div><div class="cd${GM.days.has(d)?' m3':''}${d===t?' today':''}" style="aspect-ratio:1">${GM.days.has(d)?ico('check',13,2.4):''}</div></div>`).join('')}</div><div class="sub" style="margin-top:8px">${GM.streak?GM.streak+' Wochen in Folge am Ziel':GM.days.size+' Trainingstage gesamt'}</div></section>`:'';
   const MM=appOn('mt')&&(mtPots().length||mtTx().length)?mtModel():null;
   const money=MM?`<section class="panel kpi" data-go="money" style="cursor:pointer"><div class="pl"><span>Geld</span><b>gesamt</b></div><div class="big" style="font-size:26px">${eur(MM.total)}</div><div class="sub">Diese Woche +${eur(MM.week)} Einnahmen</div></section>`:'';
   const lk=appOn('gu')&&(guBody().length||guGroom().length||(GU.water&&GU.water[t]))?(()=>{const g=guProf().goalMl,w=guW(t).ml||0,due=guGroom().filter(x=>guLeft(x)<=0);return `<section class="panel kpi" data-go="looks" style="cursor:pointer"><div class="pl"><span>Looks</span><b>${due.length?due.length+' fällig':'ok'}</b></div><div class="rowc"><div style="position:relative;width:54px;height:54px;flex:none">${guRing(w/g,'#5cc8d7',54,6)}</div><div><div class="big" style="font-size:20px">${w}<small>ml</small></div><div class="sub">${due.length?esc(due[0].name)+' '+guTimerTxt(due[0]):'Wasser heute'}</div></div></div></section>`})():'';
+  const FM=appOn('ft')&&ftSess().length?ftModel():null;
+  const fight=FM?`<section class="panel kpi" data-go="gym" style="cursor:pointer"><div class="pl"><span>Kampfsport</span><b>${new Set(FM.week.map(s=>s.d)).size} von ${FM.goal}</b></div><div class="big" style="font-size:24px">${hmin(FM.week.reduce((a,s)=>a+s.min,0))}</div><div class="sub">${FM.streak?FM.streak+' Wochen in Folge am Ziel':FM.S.length+' Einheiten gesamt'}</div></section>`:'';
   const row2=(money||lk)?`<div class="grid2">${money}${lk}</div>`:'';
-  return {sub:longDate(t),html:tiles2+mood+(appOn('ss')?gr:'')+(appOn('lt')?gym:'')+row2+(appOn('ss')?day:'')+(appOn('ks')?outs:'')+week+apps};
+  return {sub:longDate(t),html:tiles2+mood+(appOn('ss')?gr:'')+(appOn('lt')?gym:'')+(fight?`<div class="grid2">${fight}</div>`:'')+row2+(appOn('ss')?day:'')+(appOn('ks')?outs:'')+week+apps};
 }
 function nextExamText(){const t=todayISO(),e=S.exams.filter(x=>x.date>=t).sort((a,b)=>a.date.localeCompare(b.date))[0];return e?`${e.kind==='sa'?'SA':e.kind==='ex'?'Ex':'Termin'} ${esc(e.subject)} · ${relDay(e.date)}`:'Keine Termine'}
 
@@ -1074,11 +1076,12 @@ $('#menuBtn').onclick=()=>{
     <input class="inp" id="lnkSs" placeholder="Adresse von StudySaver" value="${esc(links.ss||'')}" inputmode="url" autocapitalize="off" style="margin-bottom:8px">
     <input class="inp" id="lnkLt" placeholder="Adresse von LiftTrack" value="${esc(links.lt||'')}" inputmode="url" autocapitalize="off" style="margin-bottom:8px">
     <input class="inp" id="lnkMt" placeholder="Adresse von MoneyTrack" value="${esc(links.mt||'')}" inputmode="url" autocapitalize="off" style="margin-bottom:8px">
-    <input class="inp" id="lnkGu" placeholder="Adresse von GlowUp" value="${esc(links.gu||'')}" inputmode="url" autocapitalize="off">
+    <input class="inp" id="lnkGu" placeholder="Adresse von GlowUp" value="${esc(links.gu||'')}" inputmode="url" autocapitalize="off" style="margin-bottom:8px">
+    <input class="inp" id="lnkFt" placeholder="Adresse von FightTrack" value="${esc(links.ft||'')}" inputmode="url" autocapitalize="off">
     <p class="hint">Schlafziel: ${SLEEP_LO}–${SLEEP_HI} Stunden pro Nacht.</p>`);
   CloudUI.bind($('#sheetHost'));
-  const saveLinks=()=>{const ks=$('#lnkKs').value.trim(),ss=$('#lnkSs').value.trim(),lt=$('#lnkLt').value.trim(),mt=$('#lnkMt').value.trim(),gu=$('#lnkGu').value.trim();dset('settings/links',{ks,ss,lt,mt,gu})};
-  $('#lnkKs').onchange=saveLinks;$('#lnkSs').onchange=saveLinks;$('#lnkLt').onchange=saveLinks;$('#lnkMt').onchange=saveLinks;$('#lnkGu').onchange=saveLinks;
+  const saveLinks=()=>{const ks=$('#lnkKs').value.trim(),ss=$('#lnkSs').value.trim(),lt=$('#lnkLt').value.trim(),mt=$('#lnkMt').value.trim(),gu=$('#lnkGu').value.trim(),ft=$('#lnkFt').value.trim();dset('settings/links',{ks,ss,lt,mt,gu,ft})};
+  $('#lnkKs').onchange=saveLinks;$('#lnkSs').onchange=saveLinks;$('#lnkLt').onchange=saveLinks;$('#lnkMt').onchange=saveLinks;$('#lnkGu').onchange=saveLinks;$('#lnkFt').onchange=saveLinks;
   const setPlace=async(city,lat,lon)=>{await dset('settings',{...S.cfg,city,lat,lon});WX.ts=0;closeSheet();toast('Ort gespeichert');fetchWX(true)};
   const search=async()=>{
     const q=$('#cityIn').value.trim();if(!q)return;
@@ -1106,6 +1109,9 @@ main.addEventListener('click',e=>{
   const st=e.target.closest('[data-st]');if(st){schoolTab=st.dataset.st;render(false);return}
   const gy=e.target.closest('[data-gy]');if(gy){gradeYear=+gy.dataset.gy;trackSubs=null;render(true);return}
   const gs=e.target.closest('[data-gs]');if(gs){openGradeSubject(gs.dataset.gs);return}
+  const ft=e.target.closest('[data-ft]');if(ft){fitTab=ft.dataset.ft;render(true);return}
+  const fx=e.target.closest('[data-fx]');if(fx){fightEx=fx.dataset.fx;render(true);return}
+  const fr=e.target.closest('[data-fr]');if(fr){fightRange=+fr.dataset.fr;render(true);return}
   const gx=e.target.closest('[data-gx]');if(gx){gymEx=gx.dataset.gx;render(true);return}
   const gr=e.target.closest('[data-gr]');if(gr){gymRange=+gr.dataset.gr;render(true);return}
   const sk=e.target.closest('[data-sk]');if(sk){statTab=sk.dataset.sk;render(false);return}
@@ -1171,7 +1177,7 @@ function gymModel(){
   }).sort((a,b)=>b.sets.length-a.sets.length);
   return {all,goal,days,perWeek,cur,streak,ex};
 }
-function viewGym(){
+function viewLift(){
   if(loading())return skeleton();
   const M=gymModel(),t=todayISO();
   if(!M.all.length)return {sub:'LiftTrack',html:panel('Training','',noData('Noch keine Sätze. Trag in LiftTrack dein erstes Training ein – hier erscheinen dann Aktivität und Fortschritt.'))+((S.cfg.links||{}).lt?`<a class="btn sec" href="${esc(S.cfg.links.lt)}">LiftTrack öffnen</a>`:'')};
@@ -1212,6 +1218,60 @@ function viewGym(){
 }
 let gymRange=90;
 const goal2=M=>Math.max(1,Math.round(M.goal));
+
+/* ---------- Kampfsport (Daten aus FightTrack) und Fitness-Tab ---------- */
+let fitTab='',fightEx='',fightRange=90;
+const ftDiscs=()=>vals(FT.disc).filter(d=>d&&d.id);
+const ftDisc=id=>ftDiscs().find(d=>d.id===id)||{id,name:'Kampfsport',color:'#8a95a8'};
+const ftSess=()=>vals(FT.sess).filter(s=>s&&s.id&&s.d).map(s=>({...s,min:+s.min||0,rpe:+s.rpe||0,items:vals(s.items).filter(i=>i&&i.name)})).sort((a,b)=>b.d.localeCompare(a.d)||(b.ts||0)-(a.ts||0));
+const ftMetric=i=>i.type==='reps'?(+i.s||1)*(+i.v||0):i.type==='time'?(+i.v||0):(+i.v||0)*(+i.m||0);
+const ftFmt=(t,v)=>t==='time'?`${Math.floor(v/60)}:${String(Math.round(v%60)).padStart(2,'0')}`:`${Math.round(v)} ${t==='reps'?'Wdh':'min'}`;
+const ftGoal=()=>+((FT.prof||{}).goal)||3;
+const hmin=m=>m>=60?`${Math.floor(m/60)} h ${String(Math.round(m%60)).padStart(2,'0')} min`:`${Math.round(m)} min`;
+function ftModel(){
+  const S=ftSess(),t=todayISO(),w0=addDays(t,-dow(t)),days=new Set(S.map(s=>s.d)),per={};
+  days.forEach(d=>{const w=addDays(d,-dow(d));per[w]=(per[w]||0)+1});
+  let streak=(per[w0]||0)>=ftGoal()?1:0,w=w0;for(;;){w=addDays(w,-7);if((per[w]||0)>=ftGoal())streak++;else break}
+  return {S,t,w0,days,per,streak,week:S.filter(s=>s.d>=w0&&s.d<=addDays(w0,6)),goal:ftGoal()};
+}
+function viewFight(){
+  const M=ftModel();
+  if(!M.S.length)return {sub:'FightTrack',html:panel('Kampfsport','',noData('Noch keine Einheiten. Trag in FightTrack dein erstes Training ein.'))+((S.cfg.links||{}).ft?`<a class="btn sec" href="${esc(S.cfg.links.ft)}">FightTrack öffnen</a>`:'')};
+  const t=M.t,wkMin=M.week.reduce((a,s)=>a+s.min,0),n=new Set(M.week.map(s=>s.d)).size;
+  const r30=M.S.filter(s=>s.d>=addDays(t,-30)),avgR=r30.length?avg(r30.map(s=>s.rpe)):null;
+  const tiles=`<div class="grid2"><section class="panel kpi"><div class="pl"><span>Diese Woche</span><b>Ziel ${M.goal}</b></div><div class="big ${n>=M.goal?'g1':''}">${cnt(n)}<small>/ ${M.goal} Tage</small></div><div class="sub">${hmin(wkMin)}</div></section>
+  <section class="panel kpi"><div class="pl"><span>Serie</span><b>Wochen</b></div><div class="big">${cnt(M.streak)}<small>in Folge</small></div><div class="sub">${M.days.size} Trainingstage gesamt</div></section>
+  <section class="panel kpi"><div class="pl"><span>Belastung</span><b>30 Tage</b></div><div class="big">${avgR==null?'–':fmtNum(avgR,1)}<small>/ 10</small></div><div class="sub">Ø je Einheit</div></section>
+  <section class="panel kpi"><div class="pl"><span>Zeit</span><b>30 Tage</b></div><div class="big">${fmtNum(r30.reduce((a,s)=>a+s.min,0)/60,1)}<small>h</small></div><div class="sub">${r30.length} Einheiten</div></section></div>`;
+  const wk=Array.from({length:7},(_,i)=>addDays(M.w0,i)),strip=panel('Wochenübersicht',`${n} von ${M.goal}`,`<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">${wk.map((d,i)=>{const s=M.S.find(x=>x.d===d);return `<div><div class="dh" style="text-align:center">${DAYS7[i]}</div><div class="cd${d===t?' today':''}" style="aspect-ratio:1;${s?'background:'+ftDisc(s.disc).color+';border-color:transparent':''}"></div></div>`}).join('')}</div>`);
+  const W=12,ws=Array.from({length:W},(_,i)=>addDays(M.w0,(i-(W-1))*7)),wv=ws.map(w=>new Set(M.S.filter(s=>s.d>=w&&s.d<=addDays(w,6)).map(s=>s.d)).size),hit=wv.filter(v=>v>=M.goal).length;
+  const weeks=panel('Trainingstage pro Woche',`${hit}/${W} am Ziel`,barChart({labels:ws.map((w,i)=>i%2===W%2?fmtShort(w):''),vals:wv,yMax:7,yTicks:[0,M.goal,7],band:[M.goal,M.goal+.01],bandColor:'#4cc38a',colors:v=>v>=M.goal?'#4cc38a':'#e0705f',valLabels:true,valFmt:v=>v,yFmt:v=>v,aria:'Trainingstage pro Woche',h:150,xEvery:1}));
+  const lo=ws.map(w=>M.S.filter(s=>s.d>=w&&s.d<=addDays(w,6)).reduce((a,s)=>a+s.min*s.rpe,0)),mxl=Math.max(100,...lo);
+  const load=panel('Trainingslast pro Woche','Min × RPE',barChart({labels:ws.map((w,i)=>i%2===W%2?fmtShort(w):''),vals:lo,yMax:mxl,yTicks:[0,Math.round(mxl/2),mxl],colors:'#9b8cf0',aria:'Trainingslast pro Woche',h:140,xEvery:1}));
+  const r90=M.S.filter(s=>s.d>=addDays(t,-90)),parts=ftDiscs().map(d=>({label:d.name,v:r90.filter(s=>s.disc===d.id).reduce((a,s)=>a+s.min,0),color:d.color,fmt:v=>hmin(v)})).filter(p=>p.v>0);
+  const dist=parts.length?panel('Trainingszeit je Disziplin','90 Tage',donut({parts,aria:'Trainingszeit je Disziplin'})):'';
+  /* Übungen */
+  const all=new Map();M.S.forEach(s=>s.items.forEach(i=>{const k=(i.ex||'')+'|'+i.name;if(!all.has(k))all.set(k,{k,name:i.name,type:i.type,disc:s.disc,pts:[]});all.get(k).pts.push({d:s.d,v:ftMetric(i),r:+i.r||0})}));
+  const L=[...all.values()].sort((a,b)=>b.pts.length-a.pts.length);let exP='';
+  if(L.length){const cur=L.find(x=>x.k===fightEx)||L[0];fightEx=cur.k;const since=fightRange?addDays(t,-fightRange):'0000',pts=cur.pts.filter(p=>p.d>=since).sort((a,b)=>a.d.localeCompare(b.d)),per=[];
+    pts.forEach(p=>{const l=per[per.length-1];if(l&&l.d===p.d){l.v=Math.max(l.v,p.v);l.r=Math.max(l.r,p.r)}else per.push({...p})});
+    const best=pts.length?Math.max(...pts.map(p=>p.v)):null,ar=pts.length?avg(pts.map(p=>p.r)):null;
+    const chips=`<div class="chips">${L.slice(0,10).map(x=>`<button class="chip${x.k===cur.k?' on':''}" data-fx="${esc(x.k)}">${esc(x.name.split(' (')[0])}</button>`).join('')}</div><div class="chips">${[[30,'30 Tage'],[90,'90 Tage'],[365,'Jahr'],[0,'Gesamt']].map(([v,l])=>`<button class="chip${fightRange===v?' on':''}" data-fr="${v}">${l}</button>`).join('')}</div>`;
+    const ch=per.length?lineChart({labels:per.map(p=>fmtShort(p.d)),series:[{vals:per.map(p=>p.v),color:'#e6c24a',fill:true}],yMin:0,yMax:Math.max(...per.map(p=>p.v))*1.1||1,yFmt:v=>ftFmt(cur.type,v).replace(/ (Wdh|min)$/,''),aria:'Leistung '+cur.name,h:170,xEvery:Math.ceil(per.length/5)}):noData('Keine Einträge in diesem Zeitraum.');
+    exP=panel('Leistung je Übung',best==null?'':'Bestwert '+ftFmt(cur.type,best),chips+ch+`<div class="sub" style="margin-top:8px">Ø Bewertung ${ar==null?'–':fmtNum(ar,1)} von 5 · ${pts.length} Einträge</div>`);
+  }
+  const bests=L.map(x=>({n:x.name,t:x.type,b:Math.max(...x.pts.map(p=>p.v)),c:ftDisc(x.disc).color})).sort((a,b)=>b.c<a.c?1:-1).slice(0,0);
+  const last=panel('Letzte Einheiten','',`<div class="list">${M.S.slice(0,6).map(s=>{const d=ftDisc(s.disc);return `<div class="item" style="--c:${d.color}"><div class="main"><b>${esc(d.name)}</b><small>${fmtShort(s.d)} · ${s.items.length} ${s.items.length===1?'Übung':'Übungen'} · Belastung ${s.rpe}/10</small></div><div style="font:600 13px var(--mono)">${s.min} min</div></div>`}).join('')}</div>`);
+  return {sub:`${M.S.length} Einheiten · ${M.days.size} Tage`,html:tiles+strip+weeks+dist+exP+load+last};
+}
+function viewGym(){
+  if(loading())return skeleton();
+  const L=appOn('lt'),F=appOn('ft'),hasF=F&&ftSess().length>0,hasL=L&&LTsets().length>0;
+  let tab=fitTab;if(tab!=='gym'&&tab!=='fight')tab=hasF||!L?'fight':'gym';if(tab==='gym'&&!L)tab='fight';if(tab==='fight'&&!F)tab='gym';
+  const r=tab==='fight'?viewFight():viewLift();
+  const sw=(L&&F)?`<div class="chips" style="margin:0 0 4px"><button class="chip${tab==='gym'?' on':''}" data-ft="gym">Gym</button><button class="chip${tab==='fight'?' on':''}" data-ft="fight">Kampfsport</button></div>`:'';
+  return {sub:r.sub,html:sw+r.html};
+}
 
 /* ---------- Geld (Daten aus MoneyTrack) ---------- */
 const EURF=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
